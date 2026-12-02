@@ -3,6 +3,11 @@ import { apiFetch } from '../../auth';
 import { useErp } from '../../context/ErpContext';
 import { FinancialStatementIncome, FinancialStatementBalanceSheet } from '../../types/erp';
 import { LineChart, CheckCircle2, AlertTriangle, FileText, Download, Scale, ArrowUpRight } from 'lucide-react';
+import { ExportButton, financeTitle } from '../ExportButton';
+import { MONEY, downloadWorkbook, exportFileName, sheet } from '@/lib/export/workbook';
+import { toSiteYmd } from '@/lib/time';
+
+type StatementLine = { section: string; code: string; name: string; amount: number | null; bold?: boolean };
 
 export const FinancialStatementsView: React.FC = () => {
   const { formatMoney, lang, t } = useErp();
@@ -38,6 +43,49 @@ export const FinancialStatementsView: React.FC = () => {
   }
 
   const { incomeStatement, balanceSheet } = data;
+  const asOf = toSiteYmd(new Date());
+  const periodLabel = new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' });
+
+  const handleExport = async () => {
+    const ar = lang === 'ar';
+    const name = (i: { nameAr: string; nameEn: string }) => (ar ? i.nameAr : i.nameEn);
+    const section = (label: string, items: { code: string; nameAr: string; nameEn: string; amount: number }[], totalLabel: string, total: number): StatementLine[] => [
+      { section: label, code: '', name: '', amount: null, bold: true },
+      ...items.map((i) => ({ section: '', code: i.code, name: name(i), amount: i.amount })),
+      { section: '', code: '', name: totalLabel, amount: total, bold: true },
+    ];
+    const income: StatementLine[] = [
+      ...section(ar ? 'الإيرادات' : 'Revenue', incomeStatement.revenue, ar ? 'إجمالي الإيرادات' : 'Total revenue', incomeStatement.totalRevenue),
+      ...section(ar ? 'تكلفة الإيرادات' : 'Cost of revenue', incomeStatement.costOfRevenue, ar ? 'إجمالي التكلفة' : 'Total cost', incomeStatement.totalCostOfRevenue),
+      { section: '', code: '', name: ar ? 'مجمل الربح' : 'Gross profit', amount: incomeStatement.grossProfit, bold: true },
+      ...section(ar ? 'المصروفات التشغيلية' : 'Operating expenses', incomeStatement.operatingExpenses, ar ? 'إجمالي المصروفات' : 'Total operating expenses', incomeStatement.totalOperatingExpenses),
+      { section: '', code: '', name: ar ? 'الربح التشغيلي' : 'Operating profit', amount: incomeStatement.operatingProfit, bold: true },
+      ...section(ar ? 'إيرادات ومصروفات أخرى' : 'Other income & expenses', incomeStatement.otherIncomeAndExpenses, ar ? 'صافي الأخرى' : 'Net other', incomeStatement.totalOther),
+      { section: '', code: '', name: ar ? 'صافي الربح' : 'Net profit', amount: incomeStatement.netProfit, bold: true },
+    ];
+    const balance: StatementLine[] = [
+      ...section(ar ? 'الأصول المتداولة' : 'Current assets', balanceSheet.currentAssets, '', balanceSheet.currentAssets.reduce((s, i) => s + i.amount, 0)),
+      ...section(ar ? 'الأصول الثابتة' : 'Fixed assets', balanceSheet.fixedAssets, '', balanceSheet.fixedAssets.reduce((s, i) => s + i.amount, 0)),
+      { section: '', code: '', name: ar ? 'إجمالي الأصول' : 'Total assets', amount: balanceSheet.totalAssets, bold: true },
+      ...section(ar ? 'الالتزامات المتداولة' : 'Current liabilities', balanceSheet.currentLiabilities, '', balanceSheet.currentLiabilities.reduce((s, i) => s + i.amount, 0)),
+      ...section(ar ? 'الالتزامات طويلة الأجل' : 'Long-term liabilities', balanceSheet.longTermLiabilities, '', balanceSheet.longTermLiabilities.reduce((s, i) => s + i.amount, 0)),
+      { section: '', code: '', name: ar ? 'إجمالي الالتزامات' : 'Total liabilities', amount: balanceSheet.totalLiabilities, bold: true },
+      ...section(ar ? 'حقوق الملكية' : 'Equity', balanceSheet.equity, '', balanceSheet.equity.reduce((s, i) => s + i.amount, 0)),
+      { section: '', code: '', name: ar ? 'أرباح الفترة' : 'Current period profit', amount: balanceSheet.currentPeriodProfit },
+      { section: '', code: '', name: ar ? 'إجمالي حقوق الملكية' : 'Total equity', amount: balanceSheet.totalEquity, bold: true },
+      { section: '', code: '', name: ar ? 'إجمالي الالتزامات وحقوق الملكية' : 'Total liabilities & equity', amount: balanceSheet.totalLiabilitiesAndEquity, bold: true },
+    ];
+    const columns = [
+      { header: ar ? 'القسم' : 'Section', value: (r: StatementLine) => r.section, width: 24 },
+      { header: ar ? 'رمز الحساب' : 'Code', value: (r: StatementLine) => r.code },
+      { header: ar ? 'البند' : 'Line', value: (r: StatementLine) => r.name, width: 40 },
+      { header: ar ? 'المبلغ' : 'Amount', value: (r: StatementLine) => r.amount, format: MONEY, width: 18 },
+    ];
+    await downloadWorkbook(exportFileName(`DUCK_Financial_Statements_${asOf}`), [
+      sheet({ name: ar ? 'قائمة الدخل' : 'Income Statement', rtl: ar, title: financeTitle(lang, ar ? `قائمة الدخل حتى ${asOf}` : `Income Statement to ${asOf}`), rows: income, columns }),
+      sheet({ name: ar ? 'الميزانية' : 'Balance Sheet', rtl: ar, title: financeTitle(lang, ar ? `الميزانية العمومية في ${asOf}` : `Balance Sheet as of ${asOf}`), rows: balance.filter((l) => l.name !== '' || l.section !== '' || l.code !== ''), columns }),
+    ]);
+  };
 
   return (
     <div className="space-y-6">
@@ -54,6 +102,7 @@ export const FinancialStatementsView: React.FC = () => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
         {/* Balance Sheet Verification Status */}
         <div
           className={`px-3 py-1.5 rounded border text-xs flex items-center gap-2 font-mono font-bold ${
@@ -71,10 +120,12 @@ export const FinancialStatementsView: React.FC = () => {
               : `Discrepancy: ${balanceSheet.difference.toFixed(2)} EGP`}
           </span>
         </div>
+        <ExportButton onExport={handleExport} />
+        </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs">
+      <div className="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs overflow-x-auto">
         {[
           { id: 'income', labelEn: 'Income Statement (P&L)', labelAr: 'قائمة الدخل (الأرباح والخسائر)' },
           { id: 'balance', labelEn: 'Balance Sheet', labelAr: 'الميزانية العمومية (المركز المالي)' },
@@ -105,7 +156,7 @@ export const FinancialStatementsView: React.FC = () => {
             <div className="text-sm font-semibold text-[#147d9f] mt-0.5">
               {lang === 'ar' ? 'قائمة الدخل التشغيلي والمالي' : 'Statement of Profit or Loss (Income Statement)'}
             </div>
-            <div className="text-xs text-slate-400 mt-1">For Period Ended November 2026 · Currency: EGP</div>
+            <div className="text-xs text-slate-400 mt-1">{lang === 'ar' ? `حتى ${periodLabel}` : `For Period Ended ${periodLabel}`} · {lang === 'ar' ? 'العملة: جنيه' : 'Currency: EGP'}</div>
           </div>
 
           <div className="space-y-4 text-xs">
@@ -185,7 +236,7 @@ export const FinancialStatementsView: React.FC = () => {
             <div className="text-sm font-semibold text-[#147d9f] mt-0.5">
               {lang === 'ar' ? 'الميزانية العمومية وقائمة المركز المالي' : 'Statement of Financial Position (Balance Sheet)'}
             </div>
-            <div className="text-xs text-slate-400 mt-1">As of November 2026 · Currency: EGP</div>
+            <div className="text-xs text-slate-400 mt-1">{lang === 'ar' ? `في ${asOf}` : `As of ${asOf}`} · {lang === 'ar' ? 'العملة: جنيه' : 'Currency: EGP'}</div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">

@@ -641,14 +641,33 @@ export async function getReportsOverview(
                   $cond: [{ $in: ['$status', [...REVENUE_STATUSES]] }, '$amount', 0],
                 },
               },
+              // Money actually held: paid, less refunds still owed back.
+              collected: {
+                $sum: {
+                  $max: [0, { $subtract: [{ $ifNull: ['$amount_paid', 0] }, { $ifNull: ['$refund_owed', 0] }] }],
+                },
+              },
+              cancelled: {
+                $sum: { $cond: [{ $in: ['$status', ['CANCELLED', 'FAILED', 'REFUNDED', 'NO_SHOW']] }, 1, 0] },
+              },
+              guests: { $sum: { $ifNull: ['$quantity', 0] } },
             },
           },
           { $sort: { _id: 1 } },
         ],
+        // Every activity: the page shows the top ones, the export lists all.
         popular_activities: [
-          { $group: { _id: '$trip_id', bookings: { $sum: 1 }, units: { $sum: '$quantity' } } },
+          {
+            $group: {
+              _id: '$trip_id',
+              bookings: { $sum: 1 },
+              units: { $sum: '$quantity' },
+              revenue: {
+                $sum: { $cond: [{ $in: ['$status', [...REVENUE_STATUSES]] }, '$amount', 0] },
+              },
+            },
+          },
           { $sort: { bookings: -1 } },
-          { $limit: 8 },
         ],
         peak_hours: [
           { $match: { occupancy_version: 1, occupancy_slots: { $ne: [] } } },
@@ -774,14 +793,15 @@ export async function getReportsOverview(
     from,
     to,
     by_day: facet.by_day,
-    popular_activities: (facet.popular_activities as { _id: Types.ObjectId; bookings: number; units: number }[]).map(
-      (row) => ({
-        trip_id: row._id?.toString(),
-        name: tripName.get(row._id?.toString() ?? '') ?? null,
-        bookings: row.bookings,
-        units: row.units,
-      }),
-    ),
+    popular_activities: (
+      facet.popular_activities as { _id: Types.ObjectId; bookings: number; units: number; revenue: number }[]
+    ).map((row) => ({
+      trip_id: row._id?.toString(),
+      name: tripName.get(row._id?.toString() ?? '') ?? null,
+      bookings: row.bookings,
+      units: row.units,
+      revenue: row.revenue,
+    })),
     peak_hours: facet.peak_hours,
     nationality: facet.nationality[0] ?? { local: 0, foreign: 0 },
     cancellations: facet.cancellations,

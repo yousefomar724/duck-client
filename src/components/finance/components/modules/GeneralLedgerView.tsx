@@ -2,7 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../auth';
 import { useErp } from '../../context/ErpContext';
 import { GeneralLedgerMovement } from '../../types/erp';
-import { Layers, Search, Filter, Calendar, FileText, ArrowRightLeft, BookOpen, Download } from 'lucide-react';
+import { Layers, Search, Filter, Calendar, FileText, ArrowRightLeft, BookOpen } from 'lucide-react';
+import { ExportButton, financeTitle } from '../ExportButton';
+import { DATE, MONEY, asDate, downloadWorkbook, exportFileName, sheet } from '@/lib/export/workbook';
 
 export const GeneralLedgerView: React.FC = () => {
   const { accounts, formatMoney, lang, t } = useErp();
@@ -44,6 +46,40 @@ export const GeneralLedgerView: React.FC = () => {
 
   const activeAccObj = accounts.find((a) => a.code === selectedAccount);
 
+  const handleExport = async () => {
+    const ar = lang === 'ar';
+    const accountLabel = activeAccObj
+      ? `${activeAccObj.code} - ${ar ? activeAccObj.nameAr : activeAccObj.nameEn}`
+      : ar ? 'كافة الحسابات' : 'All accounts';
+    const title = financeTitle(lang, `${ar ? 'دفتر الأستاذ' : 'General Ledger'} — ${accountLabel}`, { from: startDate, to: endDate });
+    if (costCenter) title.splice(1, 0, `${ar ? 'مركز التكلفة' : 'Cost center'}: ${costCenter}`);
+    await downloadWorkbook(
+      exportFileName(`DUCK_General_Ledger_${activeAccObj ? activeAccObj.code : 'all'}_${startDate || 'start'}_to_${endDate || 'today'}`),
+      [
+        sheet({
+          name: ar ? 'دفتر الأستاذ' : 'General Ledger',
+          rtl: ar,
+          title,
+          rows: movements,
+          totalsLabel: ar ? 'الإجمالي' : 'TOTAL',
+          columns: [
+            { header: ar ? 'التاريخ' : 'Date', value: (m) => asDate(m.date), format: DATE },
+            { header: ar ? 'رقم القيد' : 'Journal #', value: (m) => m.journalNumber },
+            { header: ar ? 'نوع المستند' : 'Source', value: (m) => m.sourceDocument },
+            { header: ar ? 'رقم المستند' : 'Document #', value: (m) => m.sourceDocumentNumber },
+            { header: ar ? 'البيان' : 'Description', value: (m) => m.description },
+            { header: ar ? 'مدين' : 'Debit', value: (m) => m.debit, format: MONEY, total: true },
+            { header: ar ? 'دائن' : 'Credit', value: (m) => m.credit, format: MONEY, total: true },
+            { header: ar ? 'الرصيد' : 'Balance', value: (m) => m.runningBalance, format: MONEY },
+            { header: ar ? 'مركز التكلفة' : 'Cost Center', value: (m) => m.costCenter ?? '' },
+            { header: ar ? 'النشاط' : 'Activity', value: (m) => m.activity ?? '' },
+            { header: ar ? 'الموقع' : 'Location', value: (m) => m.location ?? '' },
+          ],
+        }),
+      ],
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -59,6 +95,7 @@ export const GeneralLedgerView: React.FC = () => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
         {selectedAccount !== 'all' && activeAccObj && (
           <div className="px-3.5 py-1.5 bg-[#0c142b] border border-slate-700 rounded text-xs flex items-center gap-2">
             <span className="text-slate-400">{lang === 'ar' ? 'رصيد الحساب الحالي:' : 'Current Balance:'}</span>
@@ -67,6 +104,8 @@ export const GeneralLedgerView: React.FC = () => {
             </span>
           </div>
         )}
+          <ExportButton onExport={handleExport} disabled={loading || movements.length === 0} />
+        </div>
       </div>
 
       {/* Filter Bar */}

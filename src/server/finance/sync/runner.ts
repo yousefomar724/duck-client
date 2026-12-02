@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { startOfSiteDay } from '@/lib/time';
 import { Booking } from '@/server/models/booking';
+import { ARCHIVED_BOOKINGS_COLLECTION } from '@/server/models/booking-archive';
 import { getFinanceModels } from '../models';
 import type { SyncOutboxDoc } from '../models/sync';
 import { logAudit } from '../services/audit';
@@ -167,7 +168,16 @@ export async function reconcileDuckSync(now = new Date()): Promise<ReconcileResu
         .toArray()
     ).map((b) => String(b._id)),
   );
-  const missing = linkIds.filter((id) => !present.has(id));
+  const archived = new Set(
+    (
+      await Booking.db
+        .collection(ARCHIVED_BOOKINGS_COLLECTION)
+        .find({ _id: { $in: linkIds.filter((id) => /^[0-9a-f]{24}$/i.test(id)).map((id) => new Types.ObjectId(id)) }, '_archive.restored_at': null }, { projection: { _id: 1 } })
+        .toArray()
+    ).map((b) => String(b._id)),
+  );
+  // Archived bookings are not deleted ones: their ERP documents stay.
+  const missing = linkIds.filter((id) => !present.has(id) && !archived.has(id));
 
   const ids = [...new Set([...written.map((b) => String(b._id)), ...missing])];
   await writeOutbox('booking', ids, 'reconcile');

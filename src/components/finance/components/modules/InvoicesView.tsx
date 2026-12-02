@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useErp } from '../../context/ErpContext';
+import { ExportButton } from '../ExportButton';
+import { exportInvoices } from '../list-exports';
 import { Invoice, InvoiceLine, InvoiceStatus } from '../../types/erp';
 import {
   FileText,
@@ -259,13 +261,16 @@ export const InvoicesView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
-        >
-          <Plus className="w-4 h-4 text-[#0c1226]" />
-          <span>{lang === 'ar' ? 'إنشاء فاتورة جديدة' : 'New Sales Invoice'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton disabled={filteredInvoices.length === 0} onExport={() => exportInvoices(filteredInvoices, lang, [activeTab !== "all" ? activeTab : "", selectedLocation !== "all" ? selectedLocation : "", selectedCaptain !== "all" ? selectedCaptain : "", searchQuery].filter(Boolean).join(" · "))} />
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4 text-[#0c1226]" />
+            <span>{lang === 'ar' ? 'إنشاء فاتورة جديدة' : 'New Sales Invoice'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs & Search Controls */}

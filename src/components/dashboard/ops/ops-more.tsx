@@ -21,6 +21,7 @@ export function OpsMore({
     { href: `${basePath}/discount-codes`, title: "أكواد الخصم" },
     { href: `${basePath}/reports`, title: opsStrings.reports },
     { href: `${basePath}/customers`, title: opsStrings.customers },
+    { href: `${basePath}/archive`, title: "أرشيف الحجوزات" },
   ]
   const supplierLinks = [
     { href: `${basePath}/my-trips`, title: opsStrings.activities },

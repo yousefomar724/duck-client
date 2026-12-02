@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../auth';
 import { useErp } from '../../context/ErpContext';
 import { TrialBalanceItem } from '../../types/erp';
-import { Scale, Download, CheckCircle2, AlertTriangle, Layers, Filter } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { Scale, CheckCircle2, AlertTriangle, Layers, Filter } from 'lucide-react';
+import { ExportButton, financeTitle } from '../ExportButton';
+import { MONEY, downloadWorkbook, exportFileName, sheet } from '@/lib/export/workbook';
 
 export const TrialBalanceView: React.FC = () => {
   const { formatMoney, lang, setActiveModule } = useErp();
@@ -59,44 +60,36 @@ export const TrialBalanceView: React.FC = () => {
     fetchTrialBalance();
   }, [startDate, endDate]);
 
-  const handleExportExcel = () => {
-    const exportRows = data.rows.map((r) => ({
-      'Account Code': r.accountCode,
-      'Account Name (En)': r.nameEn,
-      'Account Name (Ar)': r.nameAr,
-      'Account Type': r.type,
-      'Opening Debit': r.openingDebit,
-      'Opening Credit': r.openingCredit,
-      'Period Debit': r.periodDebit,
-      'Period Credit': r.periodCredit,
-      'Closing Debit': r.closingDebit,
-      'Closing Credit': r.closingCredit,
-    }));
-
-    exportRows.push({
-      'Account Code': 'TOTAL',
-      'Account Name (En)': 'GRAND TOTAL',
-      'Account Name (Ar)': 'الإجمالي العام',
-      'Account Type': '' as any,
-      'Opening Debit': data.totalOpeningDr,
-      'Opening Credit': data.totalOpeningCr,
-      'Period Debit': data.totalPeriodDr,
-      'Period Credit': data.totalPeriodCr,
-      'Closing Debit': data.totalClosingDr,
-      'Closing Credit': data.totalClosingCr,
-    });
-
-    const worksheet = XLSX.utils.json_to_sheet(exportRows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Trial Balance');
-    XLSX.writeFile(workbook, `DUCK_Trial_Balance_${new Date().toISOString().split('T')[0]}.xlsx`);
-  };
-
   const filteredRows = data.rows.filter((r) => {
     if (filterType !== 'all' && r.type !== filterType) return false;
     if (hideZeroBalances && r.periodDebit === 0 && r.periodCredit === 0 && r.closingDebit === 0 && r.closingCredit === 0) return false;
     return true;
   });
+
+  // Exports what is on screen: the same filters and period.
+  const handleExportExcel = async () => {
+    const ar = lang === 'ar';
+    await downloadWorkbook(exportFileName(`DUCK_Trial_Balance_${startDate || 'start'}_to_${endDate || 'today'}`), [
+      sheet({
+        name: ar ? 'ميزان المراجعة' : 'Trial Balance',
+        rtl: ar,
+        title: financeTitle(lang, ar ? 'ميزان المراجعة' : 'Trial Balance', { from: startDate, to: endDate }),
+        rows: filteredRows,
+        totalsLabel: ar ? 'الإجمالي' : 'TOTAL',
+        columns: [
+          { header: ar ? 'رمز الحساب' : 'Account Code', value: (r) => r.accountCode },
+          { header: ar ? 'اسم الحساب' : 'Account Name', value: (r) => (ar ? r.nameAr : r.nameEn) },
+          { header: ar ? 'النوع' : 'Type', value: (r) => r.type },
+          { header: ar ? 'افتتاحي مدين' : 'Opening Dr', value: (r) => r.openingDebit, format: MONEY, total: true },
+          { header: ar ? 'افتتاحي دائن' : 'Opening Cr', value: (r) => r.openingCredit, format: MONEY, total: true },
+          { header: ar ? 'حركة مدين' : 'Period Dr', value: (r) => r.periodDebit, format: MONEY, total: true },
+          { header: ar ? 'حركة دائن' : 'Period Cr', value: (r) => r.periodCredit, format: MONEY, total: true },
+          { header: ar ? 'ختامي مدين' : 'Closing Dr', value: (r) => r.closingDebit, format: MONEY, total: true },
+          { header: ar ? 'ختامي دائن' : 'Closing Cr', value: (r) => r.closingCredit, format: MONEY, total: true },
+        ],
+      }),
+    ]);
+  };
 
   return (
     <div className="space-y-6">
@@ -113,13 +106,7 @@ export const TrialBalanceView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={handleExportExcel}
-          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
-        >
-          <Download className="w-4 h-4 text-[#0c1226]" />
-          <span>{lang === 'ar' ? 'تصدير إكسيل (Excel)' : 'Export Trial Balance (XLSX)'}</span>
-        </button>
+        <ExportButton onExport={handleExportExcel} disabled={filteredRows.length === 0} />
       </div>
 
       {/* Validation Equality Banner */}

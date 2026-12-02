@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useErp } from '../../context/ErpContext';
+import { ExportButton } from '../ExportButton';
+import { exportFinanceBookings } from '../list-exports';
 import { OfficialTripItem, BookingItem } from '../../types/erp';
 import {
   Calendar,
@@ -197,7 +199,7 @@ export const BookingsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveModule('trips_catalog')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded border transition-colors ${
@@ -207,6 +209,11 @@ export const BookingsView: React.FC = () => {
             <Compass className="w-3.5 h-3.5 text-[#147d9f]" />
             <span>{lang === 'ar' ? 'عرض كتالوج الرحلات' : 'Catalog Master'}</span>
           </button>
+
+          <ExportButton
+            disabled={filteredBookings.length === 0}
+            onExport={() => exportFinanceBookings(filteredBookings, lang, [statusFilter !== 'all' ? statusFilter : '', searchQuery].filter(Boolean).join(' · '))}
+          />
 
           {/* Bookings are created in Duck admin and synced here, so there is no "New Trip Booking" action. */}
         </div>

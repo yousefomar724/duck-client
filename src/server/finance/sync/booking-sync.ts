@@ -2,6 +2,7 @@ import { Types, type HydratedDocument } from 'mongoose';
 import { toSiteYmd } from '@/lib/time';
 import { discountLedgerLabel, isManualDiscount } from '@/lib/booking/discount';
 import { Booking } from '@/server/models/booking';
+import { ARCHIVED_BOOKINGS_COLLECTION } from '@/server/models/booking-archive';
 import type { DuckLinkDoc, DuckLinkInvoice } from '../models/sync';
 import { logAudit } from '../services/audit';
 import { nextYearNumber } from '../services/counters';
@@ -45,6 +46,14 @@ export async function loadDuckBooking(id: string): Promise<RawDuckBooking | null
   return (await Booking.collection.findOne({ _id: new Types.ObjectId(id) })) as RawDuckBooking | null;
 }
 
+export async function isArchivedBooking(id: string): Promise<boolean> {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return false;
+  const found = await Booking.db
+    .collection(ARCHIVED_BOOKINGS_COLLECTION)
+    .findOne({ _id: new Types.ObjectId(id), '_archive.restored_at': null }, { projection: { _id: 1 } });
+  return found !== null;
+}
+
 const COLLECTABLE = ['approved', 'issued', 'partially_paid'];
 const max = (a: string, b: string) => (a > b ? a : b);
 
@@ -57,6 +66,11 @@ const max = (a: string, b: string) => (a > b ? a : b);
 export async function syncDuckBooking(duckId: string): Promise<BookingSyncResult> {
   if (!duckSupplierId()) return { duckId, outcome: 'skipped', reason: 'sync disabled', actions: [] };
   const raw = await loadDuckBooking(duckId);
+  // Archived ("start clean") bookings left the live collection but did happen:
+  // whatever the ERP already holds for them stays as posted.
+  if (!raw && (await isArchivedBooking(duckId))) {
+    return { duckId, outcome: 'skipped', reason: 'archived', actions: [] };
+  }
   const goLive = await goLiveDate();
   const trip = raw ? await loadDuckTrip(raw.trip_id) : null;
   return inTransaction(SYNC_ACTOR, (ctx) => syncInTransaction(ctx, duckId, raw, trip, goLive));

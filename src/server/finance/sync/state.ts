@@ -39,6 +39,30 @@ export async function recordGoLive(from: string): Promise<string> {
   return goLive;
 }
 
+/**
+ * Moves the go-live floor forward (a "start clean" archive). Only ever later:
+ * bookings already linked keep syncing whatever their date.
+ */
+export async function advanceGoLive(to: string): Promise<{ before: string | null; after: string }> {
+  const before = await goLiveDate();
+  const after = before && before > to ? before : to;
+  await metaCollection().updateOne(
+    { _id: META_ID },
+    { $set: { goLive: after, version: 1, appliedAt: new Date().toISOString() } },
+    { upsert: true },
+  );
+  return { before, after };
+}
+
+/** Puts back the go-live floor a restore undoes. */
+export async function setGoLive(goLive: string | null): Promise<void> {
+  await metaCollection().updateOne(
+    { _id: META_ID },
+    goLive ? { $set: { goLive } } : { $unset: { goLive: '' } },
+    { upsert: true },
+  );
+}
+
 export async function recordReconciledAt(at: Date): Promise<void> {
   await metaCollection().updateOne(
     { _id: META_ID },

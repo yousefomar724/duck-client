@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useErp } from '../../context/ErpContext';
+import { ExportButton } from '../ExportButton';
+import { exportReceipts } from '../list-exports';
 import { CustomerReceipt } from '../../types/erp';
 import { DollarSign, Plus, Search, CheckCircle2, FileText, ArrowDownRight, X } from 'lucide-react';
 
@@ -69,13 +71,16 @@ export const ReceiptsView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
-        >
-          <Plus className="w-4 h-4 text-[#0c1226]" />
-          <span>{lang === 'ar' ? 'إنشاء سند قبض جديد' : 'New Customer Receipt'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButton disabled={filtered.length === 0} onExport={() => exportReceipts(filtered, lang, searchQuery)} />
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4 text-[#0c1226]" />
+            <span>{lang === 'ar' ? 'إنشاء سند قبض جديد' : 'New Customer Receipt'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Filter Bar */}

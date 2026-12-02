@@ -14,6 +14,7 @@ import {
   BarChart3,
   TicketPercent,
   type LucideIcon,
+  Archive,
 } from "lucide-react"
 import { SITE_TIME_ZONE } from "./time"
 import { tripDurationText } from "./trips/duration"

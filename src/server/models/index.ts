@@ -12,4 +12,5 @@ export * from './image-storage';
 export * from './supplier-storage';
 export * from './comment';
 export * from './deleted-booking';
+export * from './booking-archive';
 export * from './rate-limit-hit';

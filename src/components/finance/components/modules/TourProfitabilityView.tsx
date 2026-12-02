@@ -16,7 +16,9 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { ExportButton, financeTitle } from '../ExportButton';
+import { INT, MONEY, downloadWorkbook, exportFileName, sheet } from '@/lib/export/workbook';
+import { toSiteYmd } from '@/lib/time';
 
 export const TourProfitabilityView: React.FC = () => {
   const { fetchTourProfitability, invoices, formatMoney, lang, theme } = useErp();
@@ -50,51 +52,56 @@ export const TourProfitabilityView: React.FC = () => {
     loadData();
   }, [startDate, endDate]);
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!reportData) return;
-    const exportRows = reportData.results.map((r) => ({
-      'Tour Type': r.tourTypeName,
-      'نوع الرحلة': r.tourTypeNameAr,
-      'Duration / المدة': r.duration,
-      'Bookings / الحجوزات': r.bookingCount,
-      'Total Pax / الركاب': r.totalPax,
-      'Gross Revenue (EGP)': r.grossRevenue,
-      'Discounts (EGP)': r.totalDiscount,
-      'Net Revenue (EGP)': r.netRevenue,
-      'Direct Costs (EGP)': r.directCosts,
-      'Net Profit / صافي الربح (EGP)': r.netProfit,
-      'Profit Margin %': `${r.marginPct}%`,
-    }));
-
-    exportRows.push({
-      'Tour Type': 'TOTAL / الإجمالي',
-      'نوع الرحلة': 'الإجمالي العام',
-      'Duration / المدة': '-',
-      'Bookings / الحجوزات': reportData.results.reduce((s, r) => s + r.bookingCount, 0),
-      'Total Pax / الركاب': reportData.results.reduce((s, r) => s + r.totalPax, 0),
-      'Gross Revenue (EGP)': reportData.results.reduce((s, r) => s + r.grossRevenue, 0),
-      'Discounts (EGP)': reportData.results.reduce((s, r) => s + r.totalDiscount, 0),
-      'Net Revenue (EGP)': reportData.totalRevenue,
-      'Direct Costs (EGP)': reportData.totalCosts,
-      'Net Profit / صافي الربح (EGP)': reportData.totalProfit,
-      'Profit Margin %': `${reportData.overallMarginPct}%`,
-    });
-
-    const ws = XLSX.utils.json_to_sheet(exportRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Tour Profitability');
-    XLSX.writeFile(wb, `DUCK_Tour_Profitability_${new Date().toISOString().split('T')[0]}.xlsx`);
+    const ar = lang === 'ar';
+    await downloadWorkbook(exportFileName(`DUCK_Tour_Profitability_${startDate || 'all'}_to_${endDate || 'today'}`), [
+      sheet({
+        name: ar ? 'ربحية الرحلات' : 'Tour Profitability',
+        rtl: ar,
+        title: financeTitle(lang, ar ? 'ربحية أنواع الرحلات' : 'Tour Profitability', { from: startDate, to: endDate }),
+        rows: reportData.results,
+        totalsLabel: ar ? 'الإجمالي' : 'TOTAL',
+        columns: [
+          { header: ar ? 'نوع الرحلة' : 'Tour Type', value: (r) => (ar ? r.tourTypeNameAr || r.tourTypeName : r.tourTypeName) },
+          { header: ar ? 'المدة' : 'Duration', value: (r) => r.duration },
+          { header: ar ? 'الحجوزات' : 'Bookings', value: (r) => r.bookingCount, format: INT, total: true },
+          { header: ar ? 'الركاب' : 'Pax', value: (r) => r.totalPax, format: INT, total: true },
+          { header: ar ? 'إجمالي الإيراد' : 'Gross Revenue', value: (r) => r.grossRevenue, format: MONEY, total: true },
+          { header: ar ? 'الخصومات' : 'Discounts', value: (r) => r.totalDiscount, format: MONEY, total: true },
+          { header: ar ? 'صافي الإيراد' : 'Net Revenue', value: (r) => r.netRevenue, format: MONEY, total: true },
+          { header: ar ? 'التكاليف المباشرة' : 'Direct Costs', value: (r) => r.directCosts, format: MONEY, total: true },
+          { header: ar ? 'صافي الربح' : 'Net Profit', value: (r) => r.netProfit, format: MONEY, total: true },
+          { header: ar ? 'هامش الربح %' : 'Margin %', value: (r) => r.marginPct },
+        ],
+      }),
+      sheet({
+        name: ar ? 'الملخص' : 'Summary',
+        rtl: ar,
+        title: financeTitle(lang, ar ? 'ربحية أنواع الرحلات' : 'Tour Profitability', { from: startDate, to: endDate }),
+        rows: [
+          { k: ar ? 'عدد الفواتير' : 'Invoices', v: reportData.totalInvoicesCount, f: INT },
+          { k: ar ? 'صافي الإيراد' : 'Net Revenue', v: reportData.totalRevenue, f: MONEY },
+          { k: ar ? 'التكاليف' : 'Costs', v: reportData.totalCosts, f: MONEY },
+          { k: ar ? 'تكاليف غير موزعة' : 'Unallocated Costs', v: reportData.unallocatedCosts ?? 0, f: MONEY },
+          { k: ar ? 'صافي الربح' : 'Net Profit', v: reportData.totalProfit, f: MONEY },
+          { k: ar ? 'هامش الربح %' : 'Margin %', v: reportData.overallMarginPct, f: undefined },
+        ],
+        columns: [
+          { header: ar ? 'البند' : 'Item', value: (r) => r.k, width: 28 },
+          { header: ar ? 'القيمة' : 'Value', value: (r) => r.v, format: (r) => r.f },
+        ],
+      }),
+    ]);
   };
 
   const handlePreset = (preset: 'today' | 'this_month' | 'all') => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toSiteYmd(new Date());
     if (preset === 'today') {
       setStartDate(todayStr);
       setEndDate(todayStr);
     } else if (preset === 'this_month') {
-      const year = new Date().getFullYear();
-      const month = String(new Date().getMonth() + 1).padStart(2, '0');
-      setStartDate(`${year}-${month}-01`);
+      setStartDate(`${todayStr.slice(0, 7)}-01`);
       setEndDate(todayStr);
     } else {
       setStartDate('');
@@ -122,13 +129,7 @@ export const TourProfitabilityView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={handleExportExcel}
-          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#0c1226] bg-[#fdfb45] hover:bg-yellow-300 rounded shadow-sm transition-colors"
-        >
-          <Download className="w-4 h-4 text-[#0c1226]" />
-          <span>{lang === 'ar' ? 'تصدير التقرير (Excel)' : 'Export Profitability (XLSX)'}</span>
-        </button>
+        <ExportButton onExport={handleExportExcel} disabled={!reportData || reportData.results.length === 0} />
       </div>
 
       {/* Date Range Filter Bar */}

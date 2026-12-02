@@ -42,6 +42,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -64,7 +65,6 @@ import { bookingStrings, bookingColumnLabels } from "./booking-strings"
 import { discountStrings } from "@/lib/dashboard/discount-strings"
 import { useBookingActions } from "./use-booking-actions"
 import {
-  exportBookingsCsv,
   matchesDateFilter,
   useBookingFilters,
   type DatePreset,
@@ -84,6 +84,7 @@ import { supplierDisplayName } from "@/lib/bookings/status"
 import type { Booking, BookingStatus, Supplier, TourGuide, Trip } from "@/lib/types"
 import type { DateRange } from "react-day-picker"
 import { useToast } from "@/lib/stores/toast-store"
+import { exportBookings } from "./export-bookings"
 import { DASHBOARD_LANG } from "@/lib/dashboard/strings"
 import { resolveLocalizedField } from "@/lib/dashboard/localize"
 import * as bookingsApi from "@/lib/api/bookings"
@@ -539,16 +540,31 @@ export function BookingsView({ role }: BookingsViewProps) {
             totalCount={bookings.length}
             collapsibleFilters
             actions={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => exportBookingsCsv(filteredBookings)}
-                disabled={filteredBookings.length === 0}
-              >
-                <Download className="size-4" />
-                {bookingStrings.exportCsv}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" disabled={filteredBookings.length === 0}>
+                    <Download className="size-4" />
+                    {bookingStrings.export}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {(["xlsx", "csv"] as const).map((format) => (
+                    <DropdownMenuItem
+                      key={format}
+                      onSelect={() =>
+                        void exportBookings(filteredBookings, {
+                          format,
+                          role,
+                          filterLabel: activeFilterChips.map((c) => c.label).join(" · "),
+                        })
+                      }
+                    >
+                      {format === "xlsx" ? bookingStrings.exportExcel : bookingStrings.exportCsv} (
+                      {filteredBookings.length})
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             }
           >
             <Select
