@@ -1,6 +1,7 @@
 import { format, set, startOfDay } from 'date-fns';
 import { arSA, enUS } from 'date-fns/locale';
 import {
+  addSiteDays,
   localYmd,
   siteMinutesOfDay,
   siteWallTimeToUtc,
@@ -19,6 +20,37 @@ export const BOOKING_SLOT_MINUTES = 30;
 export function isBookingTimeValid(date: Date): boolean {
   const minutes = siteMinutesOfDay(date);
   return minutes >= BOOKING_MIN_MINUTES && minutes <= BOOKING_MAX_MINUTES;
+}
+
+/**
+ * The earliest slot a visitor can still book, as an instant.
+ *
+ * It is the first slot boundary after the current Cairo minute, so a slot
+ * that has already started is never offered. Once today's last slot is gone
+ * it rolls over to tomorrow's opening time. Without this, picking "today"
+ * late in the day kept a time that had already passed, and the form failed
+ * with "choose a time in the future" while showing nothing to fix it.
+ */
+export function firstBookableSlot(now: Date = new Date()): Date {
+  const ymd = toSiteYmd(now);
+  const nextSlot =
+    Math.ceil((siteMinutesOfDay(now) + 1) / BOOKING_SLOT_MINUTES) *
+    BOOKING_SLOT_MINUTES;
+  const minutes = Math.max(nextSlot, BOOKING_MIN_MINUTES);
+  if (minutes > BOOKING_MAX_MINUTES) {
+    return siteWallTimeToUtc(
+      addSiteDays(ymd, 1),
+      Math.floor(BOOKING_MIN_MINUTES / 60),
+      BOOKING_MIN_MINUTES % 60,
+    );
+  }
+  return siteWallTimeToUtc(ymd, Math.floor(minutes / 60), minutes % 60);
+}
+
+/** Move `date` forward to the first bookable slot when it has already passed. */
+export function ensureBookableSlot(date: Date, now: Date = new Date()): Date {
+  const earliest = firstBookableSlot(now);
+  return date.getTime() < earliest.getTime() ? earliest : date;
 }
 
 export function clampMinutesToWindow(minutes: number): number {

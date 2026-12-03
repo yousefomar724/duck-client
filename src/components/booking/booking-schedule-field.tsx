@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { format } from "date-fns"
 import { arSA, enUS } from "date-fns/locale"
 import {
@@ -9,7 +9,6 @@ import {
 } from "react-day-picker/locale"
 import { CalendarIcon, TriangleAlert } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { startOfDay } from "date-fns"
 
 import {
   formatBookingDayPhrase,
@@ -17,11 +16,13 @@ import {
 } from "@/lib/booking/relative-booking-day"
 import {
   buildTimeSlots,
+  ensureBookableSlot,
+  firstBookableSlot,
   mergeCalendarDay,
   mergeTimeFromHHMM,
   siteHHMM,
 } from "@/lib/booking/schedule"
-import { siteWallClock } from "@/lib/time"
+import { localYmd, siteWallClock, siteWallTimeToUtc, toSiteYmd } from "@/lib/time"
 import type { OpsAvailability } from "@/lib/api/ops"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -84,7 +85,19 @@ export function BookingScheduleField({
   // wall-clock rather than the visitor's device time — otherwise a tourist
   // abroad is shown slots the server rejects.
   const wallClock = siteWallClock(value)
-  const nowWallClock = siteWallClock(new Date())
+  const now = new Date()
+  const nowWallClock = siteWallClock(now)
+  // Past slots (and today, once its last slot is gone) are not offered.
+  const earliest = firstBookableSlot(now)
+  const earliestMs = earliest.getTime()
+  const earliestYmd = toSiteYmd(earliest)
+  const valueYmd = toSiteYmd(value)
+
+  // A time that has already passed (page left open, or today picked late)
+  // moves to the first slot still bookable instead of failing validation.
+  useEffect(() => {
+    if (value.getTime() < earliestMs) onChange(ensureBookableSlot(value))
+  }, [value, earliestMs, onChange])
 
   const dayPhrase = formatBookingDayPhrase(
     wallClock,
@@ -96,10 +109,7 @@ export function BookingScheduleField({
   const dateTriggerId = `booking-date-${name ?? "booking"}`
   const timeInputId = `booking-time-${name ?? "booking"}`
 
-  const timeSlots = useMemo(
-    () => buildTimeSlots(wallClock, locale),
-    [wallClock, locale],
-  )
+  const timeSlots = buildTimeSlots(wallClock, locale)
 
   const selectedTime = siteHHMM(value)
   const remainingByTime = useMemo(() => {
@@ -151,10 +161,10 @@ export function BookingScheduleField({
                 defaultMonth={wallClock}
                 locale={locale === "ar" ? arSADayPicker : enUSDayPicker}
                 dir={dir}
-                disabled={(date) => startOfDay(date) < startOfDay(nowWallClock)}
+                disabled={(date) => localYmd(date) < earliestYmd}
                 onSelect={(d) => {
                   if (!d) return
-                  onChange(mergeCalendarDay(d, value))
+                  onChange(ensureBookableSlot(mergeCalendarDay(d, value)))
                   setOpen(false)
                 }}
               />
@@ -183,8 +193,11 @@ export function BookingScheduleField({
                 const remaining = remainingByTime[slot.value]
                 const full =
                   capacity != null && capacity > 0 && remaining != null && remaining < quantity
+                const [h, m] = slot.value.split(":").map(Number)
+                const passed =
+                  siteWallTimeToUtc(valueYmd, h, m).getTime() < earliestMs
                 return (
-                  <SelectItem key={slot.value} value={slot.value} disabled={full}>
+                  <SelectItem key={slot.value} value={slot.value} disabled={full || passed}>
                     {slot.label}
                     {full ? ` — ${t("slotSoldOut")}` : ""}
                   </SelectItem>

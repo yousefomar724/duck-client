@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampMinutesToWindow,
+  ensureBookableSlot,
+  firstBookableSlot,
   mergeCalendarDay,
   mergeTimeFromHHMM,
   buildTimeSlots,
@@ -47,5 +49,33 @@ describe('schedule', () => {
     expect(slots[0].value).toBe('06:00');
     expect(slots.at(-1)?.value).toBe('18:30');
     expect(slots.length).toBeGreaterThan(10);
+  });
+});
+
+describe('firstBookableSlot', () => {
+  const at = (ymd: string, h: number, m: number) => siteWallTimeToUtc(ymd, h, m);
+
+  it('is opening time when it is before opening in Cairo', () => {
+    expect(firstBookableSlot(at('2026-12-03', 4, 10))).toEqual(at('2026-12-03', 6, 0));
+  });
+
+  it('is the next slot boundary during the day, never one already started', () => {
+    expect(firstBookableSlot(at('2026-12-03', 10, 0))).toEqual(at('2026-12-03', 10, 30));
+    expect(firstBookableSlot(at('2026-12-03', 10, 1))).toEqual(at('2026-12-03', 10, 30));
+    expect(firstBookableSlot(at('2026-12-03', 10, 29))).toEqual(at('2026-12-03', 10, 30));
+  });
+
+  it('rolls over to tomorrow opening once the last slot has gone', () => {
+    expect(firstBookableSlot(at('2026-12-03', 18, 0))).toEqual(at('2026-12-03', 18, 30));
+    expect(firstBookableSlot(at('2026-12-03', 18, 30))).toEqual(at('2026-12-04', 6, 0));
+    expect(firstBookableSlot(at('2026-12-03', 22, 10))).toEqual(at('2026-12-04', 6, 0));
+    expect(firstBookableSlot(at('2026-12-31', 23, 59))).toEqual(at('2027-01-01', 6, 0));
+  });
+
+  it('ensureBookableSlot only moves times that have passed', () => {
+    const now = at('2026-12-03', 13, 40);
+    expect(ensureBookableSlot(at('2026-12-03', 10, 0), now)).toEqual(at('2026-12-03', 14, 0));
+    expect(ensureBookableSlot(at('2026-12-04', 10, 0), now)).toEqual(at('2026-12-04', 10, 0));
+    expect(isBookingTimeValid(ensureBookableSlot(at('2026-12-03', 10, 0), at('2026-12-03', 21, 0)))).toBe(true);
   });
 });

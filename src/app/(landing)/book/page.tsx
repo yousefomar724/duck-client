@@ -517,6 +517,19 @@ function BookPageContent() {
   )
   const payableTotal = appliedDiscount?.total ?? totalAmount
 
+  // Scroll to the first message the form shows. Looking the field up by
+  // `name` found nothing for the date/time picker, so the page stayed at the
+  // Next button and the visitor never saw what was wrong.
+  const scrollToFirstFormError = useCallback(() => {
+    // Wait a moment so the messages (and step 2, when coming back from the
+    // confirm step) have rendered.
+    window.setTimeout(() => {
+      const message = document.querySelector('[data-slot="form-message"]')
+      const target = message?.closest('[data-slot="form-item"]') ?? message
+      target?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }, 150)
+  }, [])
+
   const handleSubmit = form.handleSubmit(async (values) => {
     if (!selectedTrip) return
     const phoneNumber = phoneToE164(values.phone) ?? values.phone
@@ -677,6 +690,13 @@ function BookPageContent() {
       // Navigate to payment gateway (full page redirect)
       window.location.assign(result.data.payment_url)
     }
+  }, () => {
+    // The confirm step shows no fields, so a value that went stale while the
+    // visitor was reviewing (most often a time that has now passed) made the
+    // submit button silently do nothing. Send them back to fix it.
+    addToast(t("validationFailed"), "error")
+    navigateToStep(2, "push")
+    scrollToFirstFormError()
   })
 
   return (
@@ -1493,19 +1513,7 @@ function BookPageContent() {
                             navigateToStep(3, "push")
                           } else {
                             addToast(t("validationFailed"), "error")
-                            const firstErrorKey = Object.keys(
-                              form.formState.errors,
-                            )[0]
-                            if (firstErrorKey) {
-                              const el =
-                                document.querySelector(
-                                  `[name="${firstErrorKey}"]`,
-                                ) ?? document.getElementById(firstErrorKey)
-                              el?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "center",
-                              })
-                            }
+                            scrollToFirstFormError()
                           }
                         })
                       }}
@@ -1555,13 +1563,14 @@ function BookPageContent() {
                     <span className="font-medium text-text-dark text-end">
                       {watchedBookingDate
                         ? formatBookingDayPhrase(
-                            watchedBookingDate,
+                            siteWallClock(watchedBookingDate),
                             locale,
                             {
                               today: t("relativeDayToday"),
                               tomorrow: t("relativeDayTomorrow"),
                               dayAfterTomorrow: t("relativeDayAfterTomorrow"),
                             },
+                            siteWallClock(new Date()),
                           )
                         : "—"}
                     </span>
@@ -1570,7 +1579,7 @@ function BookPageContent() {
                     <span className="text-text-muted">{t("reviewTime")}</span>
                     <span className="font-medium text-text-dark text-end">
                       {watchedBookingDate
-                        ? formatBookingTime(watchedBookingDate, locale)
+                        ? formatBookingTime(siteWallClock(watchedBookingDate), locale)
                         : "—"}
                     </span>
                   </div>

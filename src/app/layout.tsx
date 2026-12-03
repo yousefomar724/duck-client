@@ -9,6 +9,7 @@ import { DeferredGoogleAnalytics } from "@/components/shared/deferred-google-ana
 import { AuthHydrator } from "@/lib/auth/auth-hydrator"
 import { GA_MEASUREMENT_ID } from "@/lib/analytics"
 import { SITE_NAME, SITE_URL } from "@/lib/site"
+import { TRANSLATE_DOM_GUARD_SCRIPT } from "@/lib/translate-dom-guard"
 
 /**
  * Origin serving destination/trip images — preconnecting saves ~300ms on LCP.
@@ -169,6 +170,8 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Must run before hydration: see translate-dom-guard.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: TRANSLATE_DOM_GUARD_SCRIPT }} />
         <link rel="preconnect" href={IMAGE_ORIGIN} crossOrigin="anonymous" />
         <link rel="dns-prefetch" href={IMAGE_ORIGIN} />
       </head>
