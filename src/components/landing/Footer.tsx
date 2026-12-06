@@ -83,6 +83,7 @@ export default function Footer() {
                   alt="Duck Entertainment"
                   width={686}
                   height={558}
+                  unoptimized
                   sizes="96px"
                   className="h-auto w-full object-contain transition-transform duration-300"
                 />

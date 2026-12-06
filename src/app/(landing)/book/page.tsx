@@ -2002,6 +2002,7 @@ function BookPageContent() {
                             alt="InstaPay"
                             width={520}
                             height={345}
+                            unoptimized
                             sizes="192px"
                             className="h-12 w-auto max-w-full object-contain"
                           />

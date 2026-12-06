@@ -95,6 +95,15 @@ const nextConfig: NextConfig = {
     };
   },
   images: {
+    // Bypass Vercel Image Optimization entirely: Cloudinary applies
+    // f_auto/q_auto/w_* via the custom loader; other remotes and /public
+    // assets are returned as-is so nothing hits /_next/image (402 when
+    // the optimization quota is exhausted).
+    loader: 'custom',
+    loaderFile: './src/lib/image-loader.ts',
+    // Cap srcset widths — galleries/cards never need 3840w.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     formats: ['image/avif', 'image/webp'],
     // 31 days — Cloudinary uploads are immutable once published.
     minimumCacheTTL: 2678400,

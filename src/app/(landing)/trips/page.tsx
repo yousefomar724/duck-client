@@ -174,6 +174,7 @@ export default async function TripsPage({ searchParams }: PageProps) {
                         src={trip.images[0] ?? null}
                         alt={trip.name}
                         fill
+                        sizes="(max-width: 768px) 100vw, 50vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       <span

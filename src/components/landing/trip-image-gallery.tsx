@@ -284,7 +284,7 @@ function TripImageLightbox({
                       total: images.length,
                     })}
                     fill
-                    sizes="100vw"
+                    sizes="(max-width: 1024px) 100vw, 1024px"
                     priority={i === initialIndex}
                     draggable={false}
                     className="object-contain select-none"

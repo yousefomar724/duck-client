@@ -286,6 +286,7 @@ export default function Navbar() {
                 alt="Duck Entertainment"
                 width={240}
                 height={80}
+                unoptimized
                 sizes="(max-width: 768px) 80px, (max-width: 1024px) 56px, 96px"
                 className={cn(
                   "h-auto transition-all duration-500 w-24 bg-white rounded-b-xl object-contain px-4 py-2",

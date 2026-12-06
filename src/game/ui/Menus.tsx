@@ -30,7 +30,7 @@ export function LoadingScreen({ progress, error, onRetry }: { progress: number; 
   const t = useTranslations("game")
   return (
     <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-6 bg-[#121528] p-6 text-white">
-      <Image src="/duck.png" alt="" width={96} height={74} className="animate-bounce" priority />
+      <Image src="/duck.png" alt="" width={96} height={74} unoptimized className="animate-bounce" priority />
       <div className="text-2xl font-black text-[#f5e847]">{t("title")}</div>
       {error ? (
         <>
@@ -122,7 +122,7 @@ export function TitleScreen({ onPlay }: { onPlay: () => void }) {
     <div className="absolute inset-0 z-30 flex flex-col justify-end overflow-y-auto bg-gradient-to-t from-[#121528]/80 via-[#121528]/10 to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:justify-center">
       <Panel wide>
         <div className="mb-4 flex items-center gap-3">
-          <Image src="/duck.png" alt="Duck" width={56} height={43} priority />
+          <Image src="/duck.png" alt="Duck" width={56} height={43} unoptimized priority />
           <div>
             <h1 className="text-3xl font-black leading-none text-[#f5e847]">{t("title")}</h1>
             <p className="mt-1 text-sm text-white/75">{t("subtitle")}</p>
