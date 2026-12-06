@@ -19,10 +19,10 @@ export type ImageWithLogoFallbackProps = Omit<
 /**
  * Next/Image that shows the DUCK logo if `src` is empty or the request errors.
  *
- * Remote uploads deliberately go through the Next image optimizer: the backend
- * serves multi-megabyte originals with no cache headers, so resizing + AVIF/WebP
- * here is where most of the page weight savings come from. Callers can still opt
- * out per-image by passing `unoptimized`.
+ * Remote Cloudinary uploads are rewritten by the global custom loader
+ * (`src/lib/image-loader.ts`) so delivery never depends on Vercel Image
+ * Optimization. The logo fallback is always `unoptimized` so a missing or
+ * broken photo still renders even when `/_next/image` would 402.
  */
 export function ImageWithLogoFallback({
   src,
@@ -36,7 +36,7 @@ export function ImageWithLogoFallback({
   const { fill, sizes, ...restProps } = props
   const fillSizes =
     fill && !sizes
-      ? "(max-width: 768px) 90vw, min(560px, 45vw)"
+      ? "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 560px"
       : sizes
 
   if (showLogo) {
@@ -47,6 +47,7 @@ export function ImageWithLogoFallback({
         sizes={fillSizes}
         src={DUCK_LOGO_PLACEHOLDER}
         alt={alt}
+        unoptimized
         className={cn("object-contain bg-gray-100 p-4", fallbackClassName)}
       />
     )

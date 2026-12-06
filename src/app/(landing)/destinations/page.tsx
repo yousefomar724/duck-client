@@ -97,6 +97,7 @@ export default async function DestinationsPage() {
                       src={destination.image || destination.images[0] || null}
                       alt={destination.name}
                       fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     {destination.public_status === "coming-soon" ? (

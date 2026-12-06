@@ -23,6 +23,7 @@ export default function NotFound() {
           alt=""
           width={1200}
           height={200}
+          unoptimized
           className="w-full h-auto object-cover object-bottom opacity-20"
         />
       </div>

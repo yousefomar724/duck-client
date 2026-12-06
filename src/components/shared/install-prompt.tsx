@@ -60,6 +60,7 @@ export function InstallPrompt() {
           alt=""
           width={40}
           height={40}
+          unoptimized
           className="h-10 w-10 rounded-lg"
         />
         <div className="flex-1 text-sm">

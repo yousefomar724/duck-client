@@ -23,6 +23,7 @@ export default function Logo({
       alt="Duck Entertainment"
       width={width}
       height={height}
+      unoptimized
       className={cn(
         "transition-all duration-300",
         variant === "dark" && "brightness-0 invert",

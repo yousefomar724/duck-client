@@ -636,6 +636,7 @@ export default function OffersSection() {
                             src={imageUrl}
                             alt={`${selectedTripName} - ${t("imageAlt", { index: i + 1 })}`}
                             fill
+                            sizes="(max-width: 768px) 100vw, 560px"
                             className="object-cover"
                             fallbackClassName="object-contain p-6 bg-off-white"
                           />
@@ -897,6 +898,7 @@ export default function OffersSection() {
                           src={imageUrl}
                           alt={`${selectedTripName} - ${t("imageAlt", { index: i + 1 })}`}
                           fill
+                          sizes="(max-width: 768px) 100vw, 560px"
                           className="object-cover"
                           fallbackClassName="object-contain p-6 bg-off-white"
                         />

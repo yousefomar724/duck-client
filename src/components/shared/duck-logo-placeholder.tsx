@@ -23,6 +23,7 @@ export function DuckLogoPlaceholder({
         src={DUCK_LOGO_PLACEHOLDER}
         alt=""
         fill
+        unoptimized
         className={cn("object-contain p-4", imageClassName)}
         sizes="(max-width: 768px) 100vw, 400px"
       />
